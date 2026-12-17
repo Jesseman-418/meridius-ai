@@ -77,9 +77,13 @@ nav{gap:clamp(18px,3.3vw,58px);font-size:16px;font-weight:510}
 .steps,.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:6%;margin-top:70px}
 .steps h3{margin:20px 0 14px}
 .collection{grid-template-columns:1.7fr 1fr}
-#preview{display:block;overflow:hidden;border-radius:15px}
+#preview{position:relative;display:block;overflow:hidden;border-radius:15px}
 #screen{display:block;object-fit:cover;width:100%;height:auto;aspect-ratio:1.456;transition:transform .55s}
+span#screen{display:grid;place-items:center;background:#151413;color:var(--muted)}
+#preview iframe{position:absolute;inset:0;width:1348px;height:926px;transform-origin:0 0;transform:scale(var(--scale));border:0;pointer-events:none;opacity:0;transition:opacity .18s,transform .55s}
+#preview iframe.ready{opacity:1}
 #preview:hover img{transform:scale(1.025)}
+#preview:hover iframe{transform:scale(calc(var(--scale) * 1.025)) translate(-1.22%,-1.22%)}
 #sector{color:var(--accent)}
 .project-info h3{font-size:clamp(30px,3.3vw,62px);margin:18px 0}
 .text-link{width:fit-content;gap:10px;border-bottom:1px solid #ffffff70;padding-bottom:4px;margin:26px 0 42px}

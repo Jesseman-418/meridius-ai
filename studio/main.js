@@ -10,14 +10,14 @@ const services=[
  ['Websites & CRM','Connect your quote forms to the tools your office already uses. Capture the source of each enquiry and put the job history in one place.','A new website lead',['browser','A visitor requests an HVAC inspection.'],['address-book','The form checks for an existing customer record.'],['bell','The office receives a task with the enquiry attached.']]
 ]
 const sites=[
- ['northline','Northline Home Co.','Home services','home-services','A repair and renovation site that helps homeowners describe a job and request an estimate.'],
- ['rye','Juniper & Rye','Restaurant','restaurant','Seasonal menus and a clear path from the first look to a table reservation.'],
- ['harbour','Harbour Dental','Dental practice','dental','A calm introduction to treatments, the practice and what to expect at a first appointment.'],
- ['form','Form Athletics','Fitness','fitness','An introduction to the gym, its coaching and the first visit.'],
- ['morrow','Morrow Studio','Salon','salon','A salon menu and booking experience built around the way clients choose a treatment.'],
- ['bright','Brightpath Learning','Education','tutoring','A guide for families comparing tutoring options before speaking to a teacher.'],
- ['olive','Olive & Thread','Retail','retail','A curated introduction to an independent shop and the collections on its shelves.'],
- ['field','Field & Form','Property','real-estate','A property showcase that leads from listing details to a viewing enquiry.']
+ ['northline','Northline Home Co.','Home services','https://meridius-northline-home.vercel.app/','A repair and renovation site that helps homeowners describe a job and request an estimate.'],
+ ['rye','Juniper & Rye','Restaurant','https://meridius-juniper-rye.vercel.app/','Seasonal menus and a clear path from the first look to a table reservation.'],
+ ['harbour','Harbour Dental','Dental practice','https://meridius-harbour-dental.vercel.app/','A calm introduction to treatments, the practice and what to expect at a first appointment.'],
+ ['form','Form Athletics','Fitness','https://meridius-form-athletics.vercel.app/','An introduction to the gym, its coaching and the first visit.'],
+ ['morrow','Morrow Studio','Salon','https://meridius-morrow-studio.vercel.app/','A salon menu and booking experience built around the way clients choose a treatment.'],
+ ['bright','Brightpath Learning','Education','https://meridius-brightpath.vercel.app/','A guide for families comparing tutoring options before speaking to a teacher.'],
+ ['olive','Olive & Thread','Retail','https://meridius-olive-thread.vercel.app/','A curated introduction to an independent shop and the collections on its shelves.'],
+ ['field','Field & Form','Property','https://meridius-field-form.vercel.app/','A property showcase that leads from listing details to a viewing enquiry.']
 ]
 const transcript=[
  'Thanks for calling Northline Plumbing. I’m Maya, the AI receptionist. How can I help?',
@@ -46,20 +46,104 @@ function choose(i){
 }
 $$('.service button').forEach((b,i)=>b.onclick=()=>choose(i))
 choose(0)
-let ix=0
-function showSite(step){
- ix=(ix+step+sites.length)%sites.length
- const [key,name,sector,slug,info]=sites[ix]
+// Keep the current slide intact until its replacement is ready. Each
+// project owns its image, so even a slow decode cannot repaint a later slide.
+const preview=$('#preview')
+const shots=sites.map(([key,name],i)=>{
+ const img=i?new Image(1348,926):$('#screen')
+ img.id='screen'
+ img.alt=name+' homepage'
+ return img
+})
+function prepare(i){
+ const img=shots[i]
+ if(!img.getAttribute('src'))img.src='/work/'+sites[i][0]+'.jpg'
+ return img
+}
+const warmup=new IntersectionObserver(entries=>{
+ if(!entries.some(e=>e.isIntersecting))return
+ warmup.disconnect()
+ if(!navigator.connection?.saveData)shots.forEach((_,i)=>prepare(i))
+},{rootMargin:'950px'})
+warmup.observe(preview)
+
+// Render the selected production homepage as an inert, scaled preview.
+// No scripts, cookies or form submissions are needed to show the page.
+let visible=false,active=0,timer,controller
+function loadHomepage(){
+ clearTimeout(timer)
+ controller?.abort()
+ if(!visible||navigator.connection?.saveData||preview.querySelector('iframe'))return
+ const [,name,,url]=sites[active]
+ controller=new AbortController()
+ const {signal}=controller
+ timer=setTimeout(async()=>{
+  try{
+   const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal})
+   if(!response.ok)return
+   const html=await response.text()
+   if(signal.aborted||!html.includes('<h1')||!html.includes('<head>'))return
+   const frame=document.createElement('iframe')
+   frame.title=name+' preview'
+   frame.tabIndex=-1
+   frame.setAttribute('aria-hidden','true')
+   frame.setAttribute('sandbox','')
+   frame.referrerPolicy='no-referrer'
+   frame.inert=true
+   const base='<base href="'+url+'"><meta name="referrer" content="no-referrer">'
+   const css='<style>html,body{overflow:hidden!important;scrollbar-width:none}</style>'
+   frame.srcdoc=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
+    .replace('<head>','<head>'+base).replace('</head>',css+'</head>')
+   frame.onload=()=>frame.classList.add('ready')
+   preview.append(frame)
+  }catch{ /* Leave the matching local screenshot visible if the site is offline. */ }
+ },180)
+}
+new ResizeObserver(([entry])=>{
+ preview.style.setProperty('--scale',entry.contentRect.width/1348)
+}).observe(preview)
+new IntersectionObserver(([entry])=>{
+ visible=entry.isIntersecting
+ loadHomepage()
+},{rootMargin:'240px'}).observe(preview)
+
+let ix=0,request=0
+function showSlide(i,img){
+ const [,name,sector,url,info]=sites[i]
+ active=i
+ preview.replaceChildren(img)
+ loadHomepage()
  $('#title').textContent=name
  $('#sector').textContent=sector
  $('#brief').textContent=info
- $('#screen').src='/work/'+key+'.jpg'
- $('#screen').alt=name+' homepage'
- $('#index').textContent='0'+(ix+1)+' / 08'
- $('#preview').href=$('#visit').href='https://meridius.shop/samples/'+slug+'/'
- $('#preview').setAttribute('aria-label','Open '+name+' in a new tab')
+ $('#index').textContent=String(i+1).padStart(2,'0')+' / '+String(sites.length).padStart(2,'0')
+ preview.href=$('#visit').href=url
+ preview.setAttribute('aria-label','Open '+name+' in a new tab')
+ preview.removeAttribute('aria-busy')
 }
-showSite(0)
+async function showSite(step){
+ ix=(ix+step+sites.length)%sites.length
+ const i=ix,ticket=++request
+ const img=prepare(i)
+ img.loading='eager'
+ preview.setAttribute('aria-busy','true')
+ try{
+  await img.decode()
+ }catch{
+  if(ticket!==request)return
+  if(!img.naturalWidth){
+   // Never leave an unrelated screenshot beside a project if a file fails.
+   img.removeAttribute('src')
+   const message=document.createElement('span')
+   message.id='screen'
+   message.textContent='Preview unavailable. Open '+sites[i][1]+' ↗'
+   showSlide(i,message)
+   return
+  }
+ }
+ if(ticket===request)showSlide(i,img)
+}
+showSlide(0,shots[0])
 $('#next').onclick=()=>showSite(1)
 $('#back').onclick=()=>showSite(-1)
 $('.collection').onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight') showSite(e.key==='ArrowLeft'?-1:1)}

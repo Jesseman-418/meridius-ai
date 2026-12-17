@@ -1,3 +1,4 @@
+import {createCard,spin,phaseAt,handoff,tipHeight} from './card.js'
 // Orthographic views of the five solids in tools/device.cpp. Only a small
 // working set is decoded, so a phone never needs 265 full-size canvases.
 export function startSequence(){
@@ -6,6 +7,9 @@ export function startSequence(){
  const ambient=el('#orbits'),guides=el('#guides'),image=el('.device'),back=el('.backdrop')
  const labels=[...document.querySelectorAll('.notes>div')]
  const surface=el('#device'),ctx=surface.getContext('2d',{alpha:false})
+ const renderCard=createCard(surface,()=>{dirty=true})
+ const bridge=new Image()
+ bridge.src='/device-0.webp'
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  let pause=reduced.matches||!!navigator.connection?.saveData
  const motion=el('#motion')
@@ -50,7 +54,7 @@ export function startSequence(){
    if('createImageBitmap' in window)frame=await createImageBitmap(b)
    else {frame=new Image();frame.src=URL.createObjectURL(b);await frame.decode();URL.revokeObjectURL(frame.src)}
    decoded.set(i,frame)
-   if(i===wanted||(!decoded.has(wanted)&&Math.abs(wanted-i)<Math.abs(wanted-shown)))paint(i)
+   if(wanted>=0&&(i===wanted||(!decoded.has(wanted)&&Math.abs(wanted-i)<Math.abs(wanted-shown))))paint(i)
    if(decoded.size>12){
     for(const [id,old] of decoded){
      if(id!==wanted&&id!==shown){old.close?.();decoded.delete(id);break}
@@ -71,10 +75,7 @@ export function startSequence(){
   const step=i>wanted?1:-1
   wanted=i
   if(decoded.has(i))paint(i);else decode(i)
-  if(i<180){
-   decode((i+1)%180)
-   if(i%20>=12)load(group((i+10)%180)).catch(()=>{})
-  }else if(i%200+step<=84&&i%200+step>=0)decode(i+step)
+  if(i>=200&&i%200+step<=84&&i%200+step>=0)decode(i+step)
  }
  let w,h,d,base,phone,tiny,spacer
  function resize(){
@@ -102,12 +103,12 @@ export function startSequence(){
   fill.addColorStop(1,'rgba(220,53,5,0)')
   c.fillStyle=fill;c.fillRect(-1,-1,2,2);c.restore()
  }
- function light(x,y,size,open,move,t){
+ function light(x,y,size,open,move,t,floor){
   const c=ambient.getContext('2d')
   c.clearRect(0,0,w,h)
   c.globalCompositeOperation='lighter'
   glow(c,x,y+size*.05,size*.69,size*.45,.087+open*.06)
-  let ground=y+size*(.335+open*(phone?.815:.305))
+  let ground=y+size*floor
   glow(c,x,ground,size*.48,size*.067,.24)
   glow(c,x,ground+1,size*.33,size*.014,.33)
   glow(c,x-size*.258,y+size*.075,size*.2,size*.085,.17)
@@ -163,38 +164,59 @@ export function startSequence(){
    glow(c,tx,ty,10,10,.7);c.fillStyle='#ff701a';c.beginPath();c.arc(tx,ty,3,0,2*Math.PI);c.fill()
   })
  }
- let angle=0,locked=0,wasIdle=true,time=0,prev=0,dirty=true,lastP=-1
+ let spinTime=0,time=0,prev=null,dirty=true,lastP=-1,approach=null
  function tick(now){
-  const dt=Math.min(60,now-prev)
+  const dt=prev===null?0:now-prev
   requestAnimationFrame(tick)
-  if(dt<30&&!dirty)return
   prev=now
   if(!visible&&!dirty)return
-  const p=limit(scrollY/spacer)
+  const goal=limit(scrollY/spacer)
+  // Only ease the opening handoff. At the service reveal the original
+  // scroll mapping, frames, size and labels take over unmodified.
+  if(approach===null||pause||goal>.20||!visible)approach=goal
+  else if(approach!==goal){
+   const step=Math.min(dt,50)*.00046
+   const change=(goal-approach)*(1-Math.exp(-dt/53))
+   approach+=Math.max(-step,Math.min(step,change))
+   if(Math.abs(approach-goal)<.00005)approach=goal
+  }
+  const p=approach
   if(!dirty&&(pause||p===1&&scrollY>spacer+h)&&p===lastP)return
   if(!pause)time+=dt*.001
-  px+=((pause?0:mx)-px)*.1;py+=((pause?0:my)-py)*.1
-  const idle=p<.002
-  if(idle){
-   if(!wasIdle)angle=(locked+180)%180
-   if(!pause)angle=(angle+dt*.017)%180
-   locked=angle>90?angle-180:angle
-  }
-  wasIdle=idle
+  const follow=1-Math.exp(-dt/240)
+  px+=((pause?0:mx)-px)*follow;py+=((pause?0:my)-py)*follow
+  const align=pause?1:ease(0,.119,p)
+  if(!pause&&p===0)spinTime+=dt*.001
   let open=ease(.12,.456,p)*(1-ease(.637,.842,p))
   const move=ease(.824,.997,p),text=ease(.866,.984,p)
   if(pause)open=(p>=.248&&p<.742)?1:0
   const fitted=phone?Math.min(.625*w,.362*h):Math.min(w*.502,h*.70)
   const small=phone?Math.min(.82*w,h*.545):Math.min(w*.45,h*.74)
   const initial=phone?Math.min(.988*w,1.05*h):Math.min(.795*w,1.075*h)
-  const size=lerp(lerp(initial,fitted,ease(.002,phone?.23:.408,p)),small,ease(.735,.987,p))
-  const x=w*(.5+(phone?.169*open:.246*move))+px*13
-  const y=h*(.47+.03*open+(phone?-.11:.063)*move)+py*9+(pause?0:Math.sin(time*1.28)*3)
+  const originalSize=lerp(lerp(initial,fitted,ease(.002,phone?.23:.408,p)),small,ease(.735,.987,p))
+  const size=lerp(Math.min(w*.985,h*.93),originalSize,align)
+  const x=w*(.5+(phone?.169*open:.246*move))+px*13*align
+  const y=h*(.47+.03*open+(phone?-.11:.063)*move)+(py*9+(pause?0:Math.sin(time*1.28)*3))*align
+  const floor=lerp(tipHeight/6.02+.016,.335+open*(phone?.815:.305),align)
   unit.style.transform='translate3d('+(x-w/2)+'px,'+(y-h/2)+'px,0) scale('+size/base+')'
-  back.style.transform='translate3d('+((x-w/2)*.86)+'px,'+(y+size*(.335+open*(phone?.815:.305))-h*.814)+'px,0) scale('+(1.015+.045*move)+')'
-  const frame=open>0?(phone?400:200)+Math.round(open*84):(Math.round(locked*(1-ease(.002,.12,p)))+180)%180
-  draw(frame)
-  light(x,y,size,open,move,time)
+  back.style.transform='translate3d('+((x-w/2)*.86)+'px,'+(y+size*floor-h*.814)+'px,0) scale('+(1.015+.045*move)+')'
+  if(!pause&&p<.12){
+   wanted=shown=-1
+   const ready=renderCard(handoff(spin(phaseAt(spinTime)),align),base*d)
+   if(ready){
+    image.hidden=true;surface.hidden=false
+    if(p>.099&&bridge.naturalWidth){
+     const n=surface.width
+     ctx.resetTransform();ctx.globalAlpha=ease(.099,.119,p)
+     ctx.drawImage(bridge,0,n/8,n,n*.75);ctx.globalAlpha=1
+    }
+   }else staticView()
+   if(p>0&&!broken)decode(phone?400:200)
+  }else{
+   const frame=open>0?(phone?400:200)+Math.round(open*84):0
+   draw(frame)
+  }
+  light(x,y,size,open,move,time,floor)
   if(dirty||p!==lastP||open>0)annotate(p,x,y,size,open)
   if(dirty||p!==lastP){
    hero.style.opacity=text;hero.style.transform='translateY('+(1-text)*22+'px)'
@@ -222,6 +244,7 @@ export function startSequence(){
  reduced.addEventListener('change',e=>setMotion(e.matches))
  motion.onclick=()=>setMotion(!pause)
  resize()
+ document.addEventListener('visibilitychange',()=>{prev=null})
  window.addEventListener('resize',resize)
  window.addEventListener('scroll',()=>dirty=true,{passive:true})
  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;dirty=true}).observe(story)
