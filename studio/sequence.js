@@ -1,107 +1,59 @@
-import {createCard,spin,phaseAt,handoff,tipHeight} from './card.js'
-// Orthographic views of the five solids in tools/device.cpp. Only a small
-// working set is decoded, so a phone never needs 265 full-size canvases.
+import {createCard,spin,phaseAt,handoff,camera,tilt,tipHeight} from './card.js'
 export function startSequence(){
  const el=s=>document.querySelector(s)
  const story=el('.story'),stage=el('.stage'),unit=el('.unit'),hero=el('.hero'),bar=el('#bar')
  const ambient=el('#orbits'),guides=el('#guides'),image=el('.device'),back=el('.backdrop')
  const labels=[...document.querySelectorAll('.notes>div')]
- const surface=el('#device'),ctx=surface.getContext('2d',{alpha:false})
- const renderCard=createCard(surface,()=>{dirty=true})
- const bridge=new Image()
- bridge.src='/device-0.webp'
+ const surface=el('#device')
+ let drawn=false,refresh=true,lastOpening=-1
+ const renderCard=createCard(surface,()=>{refresh=true;invalidate()})
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  let pause=reduced.matches||!!navigator.connection?.saveData
  const motion=el('#motion')
  const limit=v=>Math.max(0,Math.min(1,v))
  const ease=(a,b,n)=>{const k=limit((n-a)/(b-a));return k*k*(3-2*k)}
  const lerp=(a,b,x)=>a+(b-a)*x
- const chunks=new Map(),decoded=new Map(),waiting=new Set()
- let wanted=-1,shown=-1,broken=false,visible=true
- const group=i=>Math.floor(i/20)*20
- function load(start){
-  if(chunks.has(start))return chunks.get(start)
-  const request=fetch('/unit-'+start+'.bin').then(res=>{
-   if(!res.ok)throw Error('Frame unavailable')
-   return res.arrayBuffer()
-  }).then(ab=>{
-   let pieces=[],pos=0
-   const view=new DataView(ab)
-   while(pos<ab.byteLength){
-    const len=view.getUint32(pos,true);pos+=4
-    pieces.push(new Blob([new Uint8Array(ab,pos,len)],{type:'image/webp'}))
-    pos+=len
-   }
-   return pieces
-  })
-  chunks.set(start,request)
-  return request
- }
- function paint(i){
-  const frame=decoded.get(i)
-  if(!frame||i===shown)return
-  if(surface.width!==frame.width||surface.height!==frame.height){surface.width=frame.width;surface.height=frame.height}
-  ctx.drawImage(frame,0,0);shown=i
-  image.hidden=true
-  surface.hidden=false
- }
- async function decode(i){
-  if(waiting.has(i)||decoded.has(i)||broken)return
-  waiting.add(i)
-  try{
-   const pieces=await load(group(i)),b=pieces[i%20]
-   let frame
-   if('createImageBitmap' in window)frame=await createImageBitmap(b)
-   else {frame=new Image();frame.src=URL.createObjectURL(b);await frame.decode();URL.revokeObjectURL(frame.src)}
-   decoded.set(i,frame)
-   if(wanted>=0&&(i===wanted||(!decoded.has(wanted)&&Math.abs(wanted-i)<Math.abs(wanted-shown))))paint(i)
-   if(decoded.size>12){
-    for(const [id,old] of decoded){
-     if(id!==wanted&&id!==shown){old.close?.();decoded.delete(id);break}
-    }
-   }
-  }catch{broken=true;staticView()}
-  finally{waiting.delete(i)}
- }
- function staticView(){
+ let visible=true
+ function staticView(open){
   image.hidden=false;surface.hidden=true
-  const src=wanted>=435?'/device-484.webp':wanted>=235&&wanted<400?'/device-284.webp':'/device-0.webp'
+  const src=open>.5?(phone?'/device-484.webp':'/device-284.webp'):'/device-0.webp'
   if(image.getAttribute('src')!==src)image.src=src
-  image.style.aspectRatio=wanted>=435?'608/1580':wanted>=235&&wanted<400?'800/1240':'4/3'
+  image.style.aspectRatio=open>.5?(phone?'608/1580':'800/1240'):'4/3'
  }
- function draw(i){
-  if(broken||pause){wanted=i;staticView();return}
-  if(i===wanted&&!surface.hidden&&shown===i)return
-  const step=i>wanted?1:-1
-  wanted=i
-  if(decoded.has(i))paint(i);else decode(i)
-  if(i>=200&&i%200+step<=84&&i%200+step>=0)decode(i+step)
- }
- let w,h,d,base,phone,tiny,spacer
+ let w,h,d,base,phone,spacer,pixels,metrics
  function resize(){
   w=stage.offsetWidth;h=stage.offsetHeight
-  d=Math.min(devicePixelRatio,1.65)
+  d=Math.min(devicePixelRatio,1.4)
   base=unit.offsetWidth
   phone=w<=740&&h>w*.84
-  tiny=h<530&&!phone
+  pixels=Math.ceil(Math.max(base,Math.min(w*.985,h*.93))*Math.min(2.5,Math.max(devicePixelRatio,phone?2:1.23)))
+  metrics=labels.map(label=>[label.offsetWidth,label.offsetHeight,label.firstChild.offsetHeight])
   spacer=story.offsetHeight-h
   for(const layer of [ambient,guides]){
    layer.width=w*d;layer.height=h*d;layer.getContext('2d').scale(d,d)
   }
-  shown=-1;dirty=true
+  refresh=true;invalidate()
  }
  let px=0,py=0,mx=0,my=0
  window.addEventListener('pointermove',e=>{
   if(e.pointerType!=='mouse')return
   mx=e.clientX/w-.5;my=e.clientY/h-.5
  },{passive:true})
+ // Reuse one softly filtered light sprite for every bloom. Recomputing
+ // overlapping, full-viewport radial fills is expensive on phones.
+ const bloom=document.createElement('canvas')
+ bloom.width=bloom.height=256
+ const brush=bloom.getContext('2d')
+ const fill=brush.createRadialGradient(128,128,0,128,128,128)
+ fill.addColorStop(0,'#ff5008')
+ fill.addColorStop(.44,'rgba(250,68,6,.34)')
+ fill.addColorStop(1,'rgba(220,53,5,0)')
+ brush.fillStyle=fill;brush.fillRect(0,0,256,256)
  function glow(c,x,y,rx,ry,alpha){
-  c.save();c.translate(x,y);c.scale(rx,ry)
-  const fill=c.createRadialGradient(0,0,0,0,0,1)
-  fill.addColorStop(0,'rgba(255,80,8,'+alpha+')')
-  fill.addColorStop(.44,'rgba(250,68,6,'+alpha*.34+')')
-  fill.addColorStop(1,'rgba(220,53,5,0)')
-  c.fillStyle=fill;c.fillRect(-1,-1,2,2);c.restore()
+  const current=c.globalAlpha
+  c.globalAlpha=current*alpha
+  c.drawImage(bloom,x-rx,y-ry,2*rx,2*ry)
+  c.globalAlpha=current
  }
  function light(x,y,size,open,move,t,floor){
   const c=ambient.getContext('2d')
@@ -149,14 +101,15 @@ export function startSequence(){
    label.style.opacity=alpha
    if(!alpha)return
    const s=i%2===0?-1:1
-   const gap=phone?w*.041:Math.max(.04*w,Math.min(.07*w,(w-size-2*label.offsetWidth)*.34),(w-size*1.89)*.5)
-   const left=phone?gap:s<0?gap:w-gap-label.offsetWidth
+   const [labelWidth,labelHeight,firstHeight]=metrics[i]
+   const gap=phone?w*.041:Math.max(.04*w,Math.min(.07*w,(w-size-2*labelWidth)*.34),(w-size*1.89)*.5)
+   const left=phone?gap:s<0?gap:w-gap-labelWidth
    const cy=y+(phone?size*pins[i][1]:Math.min(h,size*1.72)*offsets[i])
-   const top=cy-label.offsetHeight/2+9*(1-alpha)
-   label.style.left=left+'px';label.style.top=top+'px'
+   const top=cy-labelHeight/2+9*(1-alpha)
+   label.style.transform='translate3d('+left+'px,'+top+'px,0)'
    const tx=x+size*pins[i][0],ty=y+size*pins[i][1]*open
-   let ax=s<0?left+label.offsetWidth+6:left-9,ay=top+label.firstChild.offsetHeight/2
-   if(phone){ax=left+label.offsetWidth+2;ay=cy}
+   let ax=s<0?left+labelWidth+6:left-9,ay=top+firstHeight/2
+   if(phone){ax=left+labelWidth+2;ay=cy}
    c.globalAlpha=alpha;c.lineWidth=1;c.strokeStyle='#ff6a1fc9'
    c.beginPath();c.moveTo(ax,ay)
    c.lineTo(ax+(tx-ax)*.48,ay)
@@ -165,28 +118,44 @@ export function startSequence(){
   })
  }
  let spinTime=0,time=0,prev=null,dirty=true,lastP=-1,approach=null
- function tick(now){
-  const dt=prev===null?0:now-prev
+ let pending=false
+ function schedule(){
+  if(pending||document.hidden)return
+  pending=true
   requestAnimationFrame(tick)
+ }
+ function invalidate(){
+  dirty=true
+  schedule()
+ }
+ function tick(now){
+  pending=false
+  const dt=prev===null?0:now-prev
   prev=now
   if(!visible&&!dirty)return
+  // No canvas work while browsing the rest of the site.
+  if(scrollY>spacer+h && lastP===1){
+   bar.classList.add('solid')
+   dirty=false
+   return
+  }
+  if(visible&&!pause)schedule()
   const goal=limit(scrollY/spacer)
-  // Only ease the opening handoff. At the service reveal the original
-  // scroll mapping, frames, size and labels take over unmodified.
-  if(approach===null||pause||goal>.20||!visible)approach=goal
+  // Native wheel/touch scrolling drives the entire sequence. Smooth small
+  // changes consistently across refresh rates and bound lag on large jumps.
+  if(approach===null||pause||!visible||dt>150)approach=goal
   else if(approach!==goal){
-   const step=Math.min(dt,50)*.00046
-   const change=(goal-approach)*(1-Math.exp(-dt/53))
-   approach+=Math.max(-step,Math.min(step,change))
-   if(Math.abs(approach-goal)<.00005)approach=goal
+   const lag=(goal-approach)*Math.exp(-dt/62)
+   approach=goal-Math.max(-.058,Math.min(.058,lag))
+   if(Math.abs(approach-goal)<.00003)approach=goal
   }
   const p=approach
-  if(!dirty&&(pause||p===1&&scrollY>spacer+h)&&p===lastP)return
+  if(!dirty&&pause&&p===lastP)return
   if(!pause)time+=dt*.001
   const follow=1-Math.exp(-dt/240)
   px+=((pause?0:mx)-px)*follow;py+=((pause?0:my)-py)*follow
-  const align=pause?1:ease(0,.119,p)
-  if(!pause&&p===0)spinTime+=dt*.001
+  const align=pause?1:ease(0,.12,p)
+  if(!pause&&p===0&&drawn)spinTime+=dt*.001
   let open=ease(.12,.456,p)*(1-ease(.637,.842,p))
   const move=ease(.824,.997,p),text=ease(.866,.984,p)
   if(pause)open=(p>=.248&&p<.742)?1:0
@@ -197,27 +166,21 @@ export function startSequence(){
   const size=lerp(Math.min(w*.985,h*.93),originalSize,align)
   const x=w*(.5+(phone?.169*open:.246*move))+px*13*align
   const y=h*(.47+.03*open+(phone?-.11:.063)*move)+(py*9+(pause?0:Math.sin(time*1.28)*3))*align
-  const floor=lerp(tipHeight/6.02+.016,.335+open*(phone?.815:.305),align)
+  const floor=lerp(tipHeight*Math.cos(tilt)/6.02+.043,.335+open*(phone?.815:.305),align)
   unit.style.transform='translate3d('+(x-w/2)+'px,'+(y-h/2)+'px,0) scale('+size/base+')'
   back.style.transform='translate3d('+((x-w/2)*.86)+'px,'+(y+size*floor-h*.814)+'px,0) scale('+(1.015+.045*move)+')'
-  if(!pause&&p<.12){
-   wanted=shown=-1
-   const ready=renderCard(handoff(spin(phaseAt(spinTime)),align),base*d)
-   if(ready){
-    image.hidden=true;surface.hidden=false
-    if(p>.099&&bridge.naturalWidth){
-     const n=surface.width
-     ctx.resetTransform();ctx.globalAlpha=ease(.099,.119,p)
-     ctx.drawImage(bridge,0,n/8,n,n*.75);ctx.globalAlpha=1
-    }
-   }else staticView()
-   if(p>0&&!broken)decode(phone?400:200)
-  }else{
-   const frame=open>0?(phone?400:200)+Math.round(open*84):0
-   draw(frame)
+  // Keep both covers on the same texture and canvas throughout the reveal.
+  // At rest, compositing the existing canvas is cheaper than repainting it.
+  const turning=!pause&&p<.12
+  if(!drawn||refresh||turning||lastP<.12||open!==lastOpening){
+   const pose=turning?handoff(spin(phaseAt(spinTime)),align):camera(open)
+   drawn=renderCard(pose,pixels,open,phone)
+   if(drawn){image.hidden=true;surface.hidden=false}
+   else staticView(open)
+   lastOpening=open;refresh=false
   }
   light(x,y,size,open,move,time,floor)
-  if(dirty||p!==lastP||open>0)annotate(p,x,y,size,open)
+  if((p>.31&&p<.72)||(lastP>.31&&lastP<.72))annotate(p,x,y,size,open)
   if(dirty||p!==lastP){
    hero.style.opacity=text;hero.style.transform='translateY('+(1-text)*22+'px)'
    hero.inert=text<.4
@@ -225,28 +188,22 @@ export function startSequence(){
    bar.classList.toggle('visible',p>=.915)
   }
   bar.classList.toggle('solid',scrollY>spacer+20)
-  if(p>.007&&p<.86&&!pause&&!broken){
-   const low=phone?400:200
-   const advance=lastP>p?-20:20
-   const next=group(low+Math.round(open*84))+advance
-   if(next>=low&&next<=low+80)load(next).catch(()=>{})
-   if(p<.15)load(low).catch(()=>{})
-  }
   if(p<.91&&lastP>=.91&&el('.menu').getAttribute('aria-expanded')==='true')el('.menu').click()
   lastP=p;dirty=false
  }
  function setMotion(off){
   pause=off;motion.textContent=off?'Enable motion':'Pause motion'
-  if(!off){wanted=-1;shown=-1}
-  dirty=true
+  document.documentElement.classList.toggle('still',off)
+  refresh=true
+  invalidate()
  }
  setMotion(pause)
  reduced.addEventListener('change',e=>setMotion(e.matches))
  motion.onclick=()=>setMotion(!pause)
  resize()
- document.addEventListener('visibilitychange',()=>{prev=null})
+ document.fonts.ready.then(resize)
+ document.addEventListener('visibilitychange',()=>{prev=null;invalidate()})
  window.addEventListener('resize',resize)
- window.addEventListener('scroll',()=>dirty=true,{passive:true})
- new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;dirty=true}).observe(story)
- requestAnimationFrame(tick)
+ window.addEventListener('scroll',()=>{if(visible||scrollY<=spacer+h||lastP!==1)invalidate()},{passive:true})
+ new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;prev=null;invalidate()}).observe(story)
 }

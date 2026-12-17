@@ -32,14 +32,15 @@ $('#transcript').innerHTML=transcript.map((t,i)=>'<p><b>'+(i%2?'Caller':'Recepti
 $$('summary').forEach(el=>el.insertAdjacentHTML('beforeend',icon('plus')))
 $$('.plans li').forEach(el=>el.insertAdjacentHTML('afterbegin',icon('check')))
 $$('i').forEach(el=>el.setAttribute('aria-hidden',true))
-$('#use').innerHTML=services.map(([name,body],i)=>'<div class="service"><button aria-controls="service-'+i+'">'+name+icon('plus')+'</button><p hidden id="service-'+i+'">'+body+'</p></div>').join('')
+$('#use').innerHTML=services.map(([name,body],i)=>'<div class="service"><button aria-controls="service-'+i+'">'+name+icon('plus')+'</button><div class="answer" id="service-'+i+'"><p>'+body+'</p></div></div>').join('')
 function choose(i){
  $$('.service').forEach((el,n)=>{
   el.classList.toggle('active',n===i)
   el.querySelector('button').setAttribute('aria-expanded',n===i)
   el.querySelector('button').setAttribute('aria-disabled',n===i)
-  el.querySelector('p').hidden=n!==i
+  el.querySelector('.answer').inert=n!==i
  })
+ if($('#count').textContent)enter([$('#example-name'),$('#event')],8)
  $('#count').textContent='0'+(i+1)+' / 05'
  $('#example-name').textContent=services[i][2]
  $('#event').innerHTML=services[i].slice(3).map(([ic,t])=>'<p>'+icon(ic)+t+'</p>').join('')
@@ -110,8 +111,10 @@ new IntersectionObserver(([entry])=>{
 let ix=0,request=0
 function showSlide(i,img){
  const [,name,sector,url,info]=sites[i]
+ const changed=active!==i
  active=i
  preview.replaceChildren(img)
+ if(changed)enter([img,$('.project-info [aria-live]')],7)
  loadHomepage()
  $('#title').textContent=name
  $('#sector').textContent=sector
@@ -178,3 +181,44 @@ $('.skip').addEventListener('click',()=>{
  const startTime=performance.now()
  requestAnimationFrame(focusNav)
 })
+
+
+// Animate only newly visible content. The browser owns wheel, keyboard,
+// anchor and touch scrolling, so motion never blocks navigation.
+function enter(nodes,distance=18,stagger=0){
+ if(document.documentElement.classList.contains('still'))return
+ nodes.forEach((node,i)=>{
+  node.getAnimations().filter(a=>a.id==='arrival').forEach(a=>a.cancel())
+  node.animate([{opacity:.42,translate:'0 '+distance+'px'},{opacity:1,translate:'0 0'}],
+   {id:'arrival',duration:distance>10?550:300,delay:i*stagger,easing:'cubic-bezier(.2,.7,.24,1)',fill:'backwards'})
+ })
+}
+const arrivals=new IntersectionObserver(entries=>{
+ for(const {target,isIntersecting} of entries){
+  if(!isIntersecting)continue
+  arrivals.unobserve(target)
+  if(target.matches('.steps,.plans'))enter([...target.children],20,65)
+  else enter([target])
+ }
+},{rootMargin:'0px 0px -3% 0px'})
+$$('.section-head,.service-body,.process h2,.steps,.collection,#pricing h2,.plans,.questions,.contact-inner').forEach(node=>arrivals.observe(node))
+const links=$$('nav a')
+const current=new Set()
+const sections=new IntersectionObserver(entries=>{
+ for(const {target,isIntersecting} of entries){
+  if(isIntersecting)current.add('#'+target.id)
+  else current.delete('#'+target.id)
+ }
+ for(const link of links){
+  if(current.has(link.hash))link.setAttribute('aria-current','location')
+  else link.removeAttribute('aria-current')
+ }
+},{rootMargin:'-20% 0px -63% 0px'})
+links.forEach(a=>sections.observe($(a.hash)))
+if(matchMedia('(hover:hover) and (pointer:fine)').matches){
+ $$('.plans article,.example').forEach(card=>card.addEventListener('pointermove',e=>{
+  const rect=card.getBoundingClientRect()
+  card.style.setProperty('--mx',(e.clientX-rect.left)+'px')
+  card.style.setProperty('--my',(e.clientY-rect.top)+'px')
+ },{passive:true}))
+}

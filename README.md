@@ -4,7 +4,7 @@
 
 ## Local use
 
-Use Node.js 22 or newer. Start in `studio/` for development. Run `npm ci` and `npm run dev`. The app needs HTTP to fetch its animation frames. Opening the HTML file directly from disk will not load the interactive version.
+Use Node.js 22 or newer. Start in `studio/` for development. Run `npm ci` and `npm run dev`. The app needs HTTP to load the bundled assets. Opening the HTML file directly from disk will not load the interactive version.
 
 Run `npm run build` to create the static site in `studio/dist`, then `npm run preview` to serve it locally. No API keys are needed. The site has no third-party model calls or analytics.
 
@@ -21,7 +21,11 @@ The root `dist/` is the deployable static site. From the repository root, run `c
 
 ## Visuals
 
-The renderer in tools/device.cpp projects rounded metal shells, a glass wafer, finned processor and circuit board in an orthographic camera. The frame bundles are already included. To regenerate on Linux, run `sh tools/render.sh` with g++, libwebp.so.7 and Python 3 available. The opening uses a real-time, rightward turn around the vertical diagonal between the two opposite rounded tips. The texture in `public/metal-0.webp` is included. The initial scroll brings the housing into the original camera view. The desktop and mobile expansion frames and the final reassembly are unchanged. Run `node tools/test-card.mjs` from `studio/` to check pivot positions, direction and alignment. The phone sequence separates the pieces further so callouts can sit in one column. Each .bin file holds consecutive WebP frames prefixed with their unsigned 32-bit little-endian length. The browser decodes a small working set. The pre-rendered background is AI-generated. The wordmark and website previews come from Meridius.
+The hero uses one canvas renderer for the spin, opening and reassembly. The fixed line through opposite tips leans 23.5° to the right. A full turn takes 12 seconds. On scroll, the camera aligns to the original service view, then the five layers separate continuously. The camera and spacing formulas come from `studio/tools/device.cpp`. Portrait phones use wider spacing between layers for a single column of callouts.
+
+The renderer uses the three local metal textures in `studio/public/`. The old frame bundles are no longer requested. They remain available to older cached builds. Static WebP files cover loading and failures. To regenerate the textures, run `g++ -O3 -ffast-math -fopenmp tools/materials.cpp -l:libwebp.so.7 -o /tmp/meridius-materials && /tmp/meridius-materials` from `studio/` on Linux. The background is AI-generated. The wordmark and website previews come from Meridius.
+
+Run `node tools/test-card.mjs` from `studio/` to check the tilt, fixed tips, spin direction, continuity at the opening, camera and framing on desktop and mobile.
 
 The work gallery pulls each selected homepage from its own production Vercel domain and displays a scaled, sandboxed preview. Both links open that deployment. Local screenshots cover initial loading, offline previews and data-saving mode. An image is decoded before its title, description, counter and links update in one operation. Rapid navigation invalidates earlier image requests.
 
