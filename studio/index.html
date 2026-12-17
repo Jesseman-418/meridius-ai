@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meridius AI | Reception, follow-ups and booking for contractors</title>
+<meta name="description" content="Meridius builds AI receptionists, quote follow-ups, scheduling workflows and websites for local contractors and home service teams.">
+<meta name="theme-color" content="#080706"><link rel="icon" href="/mark.svg">
+<link rel="preload" href="/device-0.webp" as="image">
+<link rel="preload" href="/studio.webp" as="image">
+<link href="/style.css" rel="stylesheet">
+<script type="module" src="/main.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#agency">Skip the animation</a>
+<header id="bar" inert>
+ <div class="shell bar">
+ <a href="#top" class="brand" aria-label="Meridius AI home"><img src="/mark.svg" width="34" height="34" alt="">meridius AI</a>
+ <nav aria-label="Main" id="nav"><a href="#services">Services</a><a href="#work">Work</a><a href="#pricing">Pricing</a><a href="#faq">FAQs</a></nav>
+ <a href="#contact" class="pill">Let’s talk <i class="ph ph-arrow-up-right"></i></a>
+ <button class="round menu" aria-expanded="false" aria-controls="nav" aria-label="Open menu"><i class="ph ph-list"></i></button>
+ </div>
+</header>
+<main>
+<section class="story" aria-label="Explore the five parts of Meridius AI" id="intro">
+ <div class="stage">
+ <img class="backdrop" alt="" src="/studio.webp">
+ <canvas id="orbits" aria-hidden="true"></canvas>
+ <div class="unit">
+ <img src="/device-0.webp" class="device" alt="Graphite Meridius unit with a glowing orange seam. Scroll to explore its five layers.">
+ <canvas id="device" aria-hidden="true"></canvas>
+ </div>
+ <canvas id="guides" aria-hidden="true"></canvas>
+ <div class="notes" aria-hidden="true">
+ <div><strong>AI reception</strong><span>Answer calls around the clock.</span></div>
+ <div><strong>Lead qualification</strong><span>Capture the job details.</span></div>
+ <div><strong>Follow-ups</strong><span>Chase open quotes.</span></div>
+ <div><strong>Scheduling</strong><span>Book visits on your calendar.</span></div>
+ <div><strong>Websites &amp; CRM</strong><span>Connect every enquiry.</span></div>
+ </div>
+ <div class="shell hero" inert>
+ <h1>Turn missed calls<br>into booked jobs<span>.</span></h1>
+ <p>AI automation for local contractors.</p>
+ <div class="actions"><a class="button" href="#contact">Book a call <i class="ph ph-arrow-up-right"></i></a>
+ <button class="listen demo"><i class="ph-fill ph-play"></i>Hear a demo</button></div>
+ </div>
+ </div>
+ <div id="agency" tabindex="-1"></div>
+</section>
+<section id="services" class="shell section">
+ <div class="eyebrow">Services</div>
+ <div class="section-head"><h2>From the first ring<br>to the job sheet<span>.</span></h2><p>When you’re on a roof or under a sink, the phone still rings. We connect your calls, inbox and calendar so the next job can get moving.</p></div>
+ <div class="service-body">
+ <div class="use" id="use"></div>
+ <aside class="example" aria-label="Example workflow">
+  <div class="eyebrow">Example <span id="count"></span></div>
+  <h3 id="example-name"></h3>
+  <div id="event" aria-live="polite"></div>
+  <button class="listen demo"><i class="ph-fill ph-play"></i>Hear the sample call</button>
+ </aside>
+ </div>
+</section>
+<section class="process section">
+ <div class="shell"><div class="eyebrow">Process</div><h2>Built around your crew<span>.</span></h2>
+ <div class="steps">
+ <article><small>01</small><h3>Map the handoffs</h3><p>Walk us through a recent enquiry. We’ll trace what happened from the first call to the final booking and find where work gets stuck.</p></article>
+ <article><small>02</small><h3>Build and test</h3><p>We connect your tools, write the call flow and test it with everyday requests, last-minute changes and calls that need a person.</p></article>
+ <article><small>03</small><h3>Launch and refine</h3><p>Review the test calls before going live. We’ll show your team how to take over conversations, check bookings and flag anything that needs tuning.</p></article>
+ </div></div>
+</section>
+<section id="work" class="shell section">
+ <div class="eyebrow">Selected work</div>
+ <div class="section-head"><h2>Where a job begins<span>.</span></h2><p>Eight website concepts for fictional local businesses. Explore each live build to see how visitors can go from browsing to making an enquiry.</p></div>
+ <div class="collection">
+ <a id="preview" target="_blank" rel="noopener noreferrer"><img id="screen" src="/work/northline.jpg" alt="Northline homepage" width="1348" height="926" loading="lazy"></a>
+ <div class="project-info">
+ <div aria-live="polite"><small id="sector"></small><h3 id="title"></h3><p id="brief"></p></div>
+ <a id="visit" class="text-link" target="_blank" rel="noopener noreferrer">Open live concept <i class="ph ph-arrow-up-right"></i></a>
+ <div class="pager"><button class="round" id="back" aria-label="Previous website"><i class="ph ph-arrow-left"></i></button><span id="index"></span><button class="round" id="next" aria-label="Next website"><i class="ph ph-arrow-right"></i></button></div>
+ </div></div>
+</section>
+<section class="section shell" id="pricing">
+ <div class="eyebrow">Pricing</div>
+ <h2>Start with what you need<span>.</span></h2>
+ <div class="plans">
+ <article><h3>AI automation</h3><strong>Custom quote</strong><p>Pricing depends on call volume, the workflows you need and which tools we connect.</p>
+ <ul><li>Voice reception and call routing</li><li>Lead qualification and quote follow-ups</li><li>Calendar and CRM integration</li></ul>
+ <a class="button" data-plan="AI automation" href="#contact">Request a quote <i class="ph ph-arrow-up-right"></i></a></article>
+ <article><h3>Website design</h3><strong>$999 <small>USD</small></strong><p>A custom website for your business. Maintenance is $89 per month from month two.</p>
+ <ul><li>Design shaped around your services</li><li>Mobile and desktop layouts</li><li>Enquiry forms and contact links</li></ul>
+ <a class="button secondary" data-plan="Website design" href="#contact">Discuss a website <i class="ph ph-arrow-up-right"></i></a></article>
+ </div>
+</section>
+<section class="shell section questions" id="faq">
+ <div><div class="eyebrow">FAQs</div><h2>Good to know<span>.</span></h2></div>
+ <div>
+ <details><summary>Can I keep my current phone number?</summary><p>In many cases, calls can forward from your existing number to an AI receptionist when your team is busy or closed. We check your phone provider before recommending a setup.</p></details>
+ <details><summary>What if a caller needs a real person?</summary><p>You choose the handoff rules. The system can transfer a caller to your team or collect their details and request a callback. We test those paths before launch.</p></details>
+ <details><summary>Can you work with my existing website and CRM?</summary><p>Yes. We check which integrations your software supports and explain any limits upfront. You can commission automation without replacing your website.</p></details>
+ <details><summary>Will the AI give prices or confirm bookings?</summary><p>Only within the rules you approve. For example, it can share a fixed call-out fee, check available slots and refer custom estimates to your team.</p></details>
+ <details><summary>Are there ongoing costs?</summary><p>AI systems can carry phone, model and software charges. We separate these from setup costs in your proposal. The website package has a separate $89 monthly maintenance fee starting in month two.</p></details>
+ <details><summary>How do we get started?</summary><p>Tell us how you handle enquiries today and what you’d like to change. We’ll arrange a discovery call and outline a scope, cost and timeline before you commit.</p></details>
+ </div>
+</section>
+<section id="contact" class="section contact">
+ <div class="shell contact-inner">
+ <div><div class="eyebrow">Contact</div><h2>Let’s talk<span>.</span></h2><p>Request a call with Meridius. We’ll email you to agree on a time.</p>
+ <a href="mailto:meridiusai.agency@gmail.com">meridiusai.agency@gmail.com <i class="ph ph-arrow-up-right"></i></a>
+ <a href="https://wa.me/917200337969" target="_blank" rel="noopener noreferrer">WhatsApp <i class="ph ph-arrow-up-right"></i></a></div>
+ <form action="https://formsubmit.co/meridiusai.agency@gmail.com" method="POST">
+ <input type="hidden" name="_subject" value="Meridius | Discovery call request"><input type="hidden" name="_template" value="table"><input hidden name="_honey" tabindex="-1" autocomplete="off">
+ <label>Name<input name="name" autocomplete="name" placeholder="Your name" pattern=".*\S.*" required maxlength="90"></label>
+ <label>Business<input name="business" placeholder="Company name" autocomplete="organization" pattern=".*\S.*" required maxlength="120"></label>
+ <label>Email<input type="email" name="email" placeholder="you@company.com" autocomplete="email" required maxlength="160"></label>
+ <label>Interested in<select name="service" id="interest"><option>AI automation</option><option>Website design</option><option>Both</option><option>Help me decide</option></select></label>
+ <label class="full">What’s taking up your time?<textarea name="ambition" rows="3" maxlength="1400" placeholder="For example, we miss calls when our team is out on jobs." required></textarea></label>
+ <div class="full"><button class="button" type="submit">Request a call <i class="ph ph-arrow-up-right"></i></button>
+ <p class="fine">Continue to FormSubmit for verification and confirmation. <a href="https://meridius.shop/privacy/" target="_blank" rel="noopener">Privacy</a></p></div>
+ </form>
+ </div>
+</section>
+</main>
+<footer class="shell"><a href="#top" class="brand"><img src="/mark.svg" alt="" width="34" height="34">meridius AI</a><small>© 2026 Meridius AI</small><button id="motion">Pause motion</button><a href="#top">Back to top <i class="ph ph-arrow-up"></i></a></footer>
+<dialog id="audio" aria-labelledby="demo-title">
+ <button class="round close" aria-label="Close demo"><i class="ph ph-x"></i></button><div class="eyebrow">Voice AI demo</div>
+ <h3 id="demo-title">Booking a plumbing visit</h3><p>A scripted example with two synthetic voices.</p>
+ <audio controls preload="none" src="/sample.mp3"></audio>
+ <details><summary>Read the transcript</summary><div id="transcript"></div></details>
+</dialog>
+</body></html>
