@@ -1,0 +1,82 @@
+{
+  "bright": {
+    "url": "https://meridius-brightpath.vercel.app/",
+    "pages": [
+      "for-families/index.html",
+      "index.html",
+      "start/index.html",
+      "subjects/index.html"
+    ],
+    "slug": "tutoring"
+  },
+  "morrow": {
+    "url": "https://meridius-morrow-studio.vercel.app/",
+    "pages": [
+      "consultation/index.html",
+      "index.html",
+      "services/index.html",
+      "studio/index.html"
+    ],
+    "slug": "salon"
+  },
+  "olive": {
+    "url": "https://meridius-olive-thread.vercel.app/",
+    "pages": [
+      "collection/index.html",
+      "enquire/index.html",
+      "index.html",
+      "our-story/index.html"
+    ],
+    "slug": "retail"
+  },
+  "rye": {
+    "url": "https://meridius-juniper-rye.vercel.app/",
+    "pages": [
+      "index.html",
+      "kitchen/index.html",
+      "our-room/index.html",
+      "reservations/index.html"
+    ],
+    "slug": "restaurant"
+  },
+  "field": {
+    "url": "https://meridius-field-form.vercel.app/",
+    "pages": [
+      "guidance/index.html",
+      "homes/index.html",
+      "index.html",
+      "your-move/index.html"
+    ],
+    "slug": "real-estate"
+  },
+  "northline": {
+    "url": "https://meridius-northline-home.vercel.app/",
+    "pages": [
+      "estimate/index.html",
+      "index.html",
+      "our-work/index.html",
+      "services/index.html"
+    ],
+    "slug": "home-services"
+  },
+  "form": {
+    "url": "https://meridius-form-athletics.vercel.app/",
+    "pages": [
+      "index.html",
+      "programmes/index.html",
+      "timetable/index.html",
+      "trial/index.html"
+    ],
+    "slug": "fitness"
+  },
+  "harbour": {
+    "url": "https://meridius-harbour-dental.vercel.app/",
+    "pages": [
+      "callback/index.html",
+      "care/index.html",
+      "first-visit/index.html",
+      "index.html"
+    ],
+    "slug": "dental"
+  }
+}

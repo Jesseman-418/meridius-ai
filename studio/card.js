@@ -55,42 +55,35 @@ const ember=['#6a2107','#ff4e00','#ffb460','#ff5706','#ff8432','#ff4900','#ff712
 const copper=['#522412','#ffa558','#7e3e26','#441c11','#cf7136','#67230b','#af4b19','#ff9a56','#7b2812']
 const stops=[0,.044,.12,.32,.5,.68,.88,.956,1]
 
-export function createCard(canvas,onReady){
- const ctx=canvas.getContext('2d',{alpha:false})
- const circuit=new Image(),core=new Image()
- for(const [img,id] of [[circuit,5],[core,4]]){
-  img.src='/metal-'+id+'.webp'
-  img.decode().then(onReady,onReady)
- }
- const texture=new Image()
- texture.src='/metal-0.webp'
- let cap=null,smallCap=null
- texture.decode().then(()=>{
-  cap=document.createElement('canvas')
+export function createCard(canvas,[texture,circuit,core]){
+ const ctx=canvas.getContext('2d')
+ const buffer=()=>typeof OffscreenCanvas==='function'?new OffscreenCanvas(1,1):document.createElement('canvas')
+ const cap=buffer(),smallCap=buffer()
+ {
   cap.width=texture.width;cap.height=texture.height
   const paint=cap.getContext('2d')
   paint.drawImage(texture,0,0)
   paint.setTransform(-1,0,0,-1,cap.width,cap.height);paint.globalAlpha=.5
   paint.drawImage(texture,0,0)
   // Pre-filter the engraved grooves once for small drawing buffers.
-  smallCap=document.createElement('canvas')
+
   smallCap.width=cap.width/2;smallCap.height=cap.height/2
   const miniature=smallCap.getContext('2d')
   miniature.imageSmoothingQuality='high'
   miniature.drawImage(cap,0,0,smallCap.width,smallCap.height)
-  onReady()
- }).catch(()=>onReady())
+ }
+ const finDirections=Array.from({length:40},()=>[0,0])
  return function render(q,width,p=0,phone=false){
-  if(!cap)return false
-  const resolution=Math.round(Math.min(phone?1472:2048,width))
-  // Only grow the backing store when the separated layers require it.
-  const height=Math.round(resolution*(p>0?(phone?2.6:1.55):1))
+
+  const resolution=Math.round(Math.min(phone?1120:1820,width))
+  // Reserve space once, so starting and reversing the opening never reallocates.
+  const height=Math.round(resolution*(phone?2.6:1.55))
   if(canvas.width!==resolution)canvas.width=resolution
   if(canvas.height!==height)canvas.height=height
   const zoom=resolution/6.02
   const {az,roll,s,c}=projection(q)
   ctx.resetTransform()
-  ctx.fillStyle='#000';ctx.fillRect(0,0,resolution,height)
+  ctx.clearRect(0,0,resolution,height)
   const viewRoll=s<0?roll+PI:roll
   const faceAngle=s<0?PI-az:az
   ctx.setTransform(zoom,0,0,-zoom,resolution/2,height/2)
@@ -141,6 +134,8 @@ export function createCard(canvas,onReady){
    if(b){
     const lip=Math.min(b*c,(high-low)*.45)
     wall(high-lip,high+.002,edge)
+    wall(high-lip,high-lip*.79,'#100a0a85')
+    wall(high-lip*.4,high,'#fff5e642')
     wall(low,low+lip*.45,'#94766d')
     if(lit){
      const seam=lit===1?low:high
@@ -155,15 +150,26 @@ export function createCard(canvas,onReady){
    ctx.clip(outline)
 
    if(face===cap||face===circuit||face===core){
-    if(!face.naturalWidth && face!==cap){
-     ctx.fillStyle=face===core?'#ff8028':'#2d1912';ctx.fill(outline)
-     ctx.restore();return
-    }
     // The core texture includes the fin tips outside its circular centre.
     const extent=face===core?1.43:w
-    const material=face===cap&&resolution<1060?smallCap:face
+    const material=face===cap&&resolution<885?smallCap:face
     ctx.drawImage(material,-extent,face===core?-extent:-h,2*extent,face===core?2*extent:2*h)
-    if(face!==cap){ctx.restore();return}
+    if(face!==cap){
+     // Occlusion beneath the raised hub and a warm reflection on the board.
+     if(face===core){
+      const hub=ctx.createRadialGradient(0,0,.01,0,0,.985)
+      ;['#29130fed','#f4a554ee','#411b0ced','#622509c5','#e48337aa','#57250bbb','#ff8f28db','#5b250deb'].forEach((col,i)=>hub.addColorStop([0,.19,.22,.26,.54,.91,.96,1][i],col))
+      ctx.fillStyle=hub;ctx.fill(outline)
+      ctx.lineWidth=.013;ctx.strokeStyle='#ffcb826b'
+      for(let i=0;i<7;i++){ctx.beginPath();ctx.arc(0,0,.48+.061*i,0,2*PI);ctx.stroke()}
+     }
+     if(face===circuit){
+      const shadow=ctx.createRadialGradient(0,0,.17,0,0,1.72)
+      shadow.addColorStop(0,'#f84f0c80');shadow.addColorStop(.63,'#180803a0');shadow.addColorStop(1,'#0b040100')
+      ctx.fillStyle=shadow;ctx.fill(outline)
+     }
+     ctx.restore();return
+    }
     if(lit===-1){
      ctx.fillStyle='#3d1a0a88';ctx.fill(outline)
      const heat=ctx.createRadialGradient(0,0,.06,0,0,1.72)
@@ -173,11 +179,20 @@ export function createCard(canvas,onReady){
     }
 
     // Anchor highlights to the studio instead of the spinning metal.
+    // A recessed edge inside the machined rim.
+    ctx.lineWidth=.024;ctx.strokeStyle='#160d0bdb';ctx.stroke(outline)
+    ctx.lineWidth=.008;ctx.strokeStyle='#fff1dccc';ctx.stroke(outline)
     ctx.resetTransform()
     const cx=resolution/2-sin(viewRoll)*high*zoom,cy=height/2-cos(viewRoll)*high*zoom
-    const sheen=ctx.createLinearGradient(cx-resolution*.38,cy-resolution*.30,cx+resolution*.38,cy+resolution*.30)
-    ;['#dfd8d045','#756a5d0a','#0502014f','#12100d0a','#ffefe234','#ffffff00','#ff87402c'].forEach((col,i)=>sheen.addColorStop(i/6,col))
+    const travel=(sin(viewRoll)*c*.23+cos(viewRoll)*c*.13)*resolution
+    const sheen=ctx.createLinearGradient(cx-resolution*.42+travel,cy-resolution*.28,cx+resolution*.42+travel,cy+resolution*.28)
+    ;['#eee6db51','#756a5d0a','#08070b63','#15141a17','#fff4ec47','#ffffff00','#ff904632'].forEach((col,i)=>sheen.addColorStop(i/6,col))
     ctx.fillStyle=sheen;ctx.fillRect(0,0,resolution,height)
+    // Narrow studio strip reflected as the housing skims the camera.
+    if(slope<.48){
+     ctx.globalAlpha=.37*(1-slope/.48)
+     ctx.fillStyle='#b5beca';ctx.fillRect(0,0,resolution,height)
+    }
    }else{ctx.fillStyle=face;ctx.fill(outline)}
    ctx.restore()
   }
@@ -187,32 +202,35 @@ export function createCard(canvas,onReady){
    const dz=.26+gap
    plate(1.99,1.46,.42,-.53*dz-.066,.16,.025,metal,circuit)
    // Project the forty radial fins in depth order around the copper core.
-   const fins=[]
+   const fins=finDirections
+   const turn=PI/2+faceAngle-Math.round(faceAngle*20/PI)*PI/20
    for(let i=0;i<40;i++){
-    const a=faceAngle+i*PI/20
-    fins.push([cos(a),sin(a)])
+    const a=turn+(i%2?1:-1)*Math.ceil(i/2)*PI/20
+    fins[i][0]=cos(a);fins[i][1]=sin(a)
    }
-   const half=.406*p
+   const half=.354*p
+   const finLight=ctx.createLinearGradient(-1.43,0,1.43,0)
+   ;['#53281c','#ea7731','#7e2c09','#ffad56','#551b0d','#d25d1e','#53291a'].forEach((color,i)=>finLight.addColorStop(i/6,color))
    function fin([x,y]){
     const a=y*slope,b=half*c
     ctx.beginPath()
     ctx.moveTo(x*.96,a*.96-b);ctx.lineTo(x*1.43,a*1.43-b)
     ctx.lineTo(x*1.43,a*1.43+b);ctx.lineTo(x*.96,a*.96+b);ctx.closePath()
-    const grad=ctx.createLinearGradient(x*.96,a*.96,x*1.43,a*1.43)
-    grad.addColorStop(0,'#ff9721');grad.addColorStop(.39,'#ae4518');grad.addColorStop(1,'#49291d')
-    ctx.fillStyle=grad;ctx.fill();ctx.strokeStyle='#e97f42';ctx.lineWidth=.018;ctx.stroke()
+    ctx.fillStyle=finLight;ctx.fill();ctx.strokeStyle=x<0?'#ffb573':'#df6631';ctx.lineWidth=.016;ctx.stroke()
+    ctx.beginPath();ctx.moveTo(x*.96,a*.96+b);ctx.lineTo(x*1.43,a*1.43+b)
+    ctx.strokeStyle='#ffc882';ctx.lineWidth=.022;ctx.stroke()
    }
-   fins.sort((a,b)=>b[1]-a[1])
-   fins.slice(0,20).forEach(fin)
+
+   for(let i=0;i<20;i++)fin(fins[i])
    plate(.985,.985,.985,0,half*2,0,ember,core)
-   fins.slice(20).forEach(fin)
+   for(let i=20;i<40;i++)fin(fins[i])
    const glass=ctx.createLinearGradient(-2,0,2,.5)
    ;['#cb876a42','#8b524022','#dd582e24','#ffad6b44','#79463922'].forEach((color,i)=>glass.addColorStop(i/4,color))
-   ctx.globalAlpha=.58
+   ctx.globalAlpha=.43
    plate(2.17,1.58,.48,dz*.53-.155,.16,.024,metal,glass)
    ctx.globalAlpha=1
    const disk=ctx.createRadialGradient(0,0,.05,0,0,1.08)
-   disk.addColorStop(0,'#f49145');disk.addColorStop(.95,'#9f4016');disk.addColorStop(1,'#ff8138')
+   ;['#fff5cf','#ffbf65','#ea6023','#ba4713','#9c3915','#fcc67e','#67210a','#ff9e56'].forEach((color,i)=>disk.addColorStop([0,.24,.58,.82,.88,.897,.925,1][i],color))
    plate(1.08,1.08,1.08,dz*.53+.0055,.125,.018,copper,disk)
   }
   if(gap<.24){

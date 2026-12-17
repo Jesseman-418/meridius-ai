@@ -11,9 +11,9 @@ const services=[
 ]
 const sites=[
  ['northline','Northline Home Co.','Home services','https://meridius-northline-home.vercel.app/','A repair and renovation site that helps homeowners describe a job and request an estimate.'],
- ['rye','Juniper & Rye','Restaurant','https://meridius-juniper-rye.vercel.app/','Seasonal menus and a clear path from the first look to a table reservation.'],
+ ['rye','Juniper & Rye','Restaurant','https://meridius-juniper-rye.vercel.app/','Browse the seasonal menu by course, look inside the dining room and request a table.'],
  ['harbour','Harbour Dental','Dental practice','https://meridius-harbour-dental.vercel.app/','A calm introduction to treatments, the practice and what to expect at a first appointment.'],
- ['form','Form Athletics','Fitness','https://meridius-form-athletics.vercel.app/','An introduction to the gym, its coaching and the first visit.'],
+ ['form','Form Athletics','Fitness','https://meridius-form-athletics.vercel.app/','Compare training programmes, pick a session on the weekly timetable and try a class.'],
  ['morrow','Morrow Studio','Salon','https://meridius-morrow-studio.vercel.app/','A salon menu and booking experience built around the way clients choose a treatment.'],
  ['bright','Brightpath Learning','Education','https://meridius-brightpath.vercel.app/','A guide for families comparing tutoring options before speaking to a teacher.'],
  ['olive','Olive & Thread','Retail','https://meridius-olive-thread.vercel.app/','A curated introduction to an independent shop and the collections on its shelves.'],
@@ -47,75 +47,66 @@ function choose(i){
 }
 $$('.service button').forEach((b,i)=>b.onclick=()=>choose(i))
 choose(0)
-// Keep the current slide intact until its replacement is ready. Each
-// project owns its image, so even a slow decode cannot repaint a later slide.
-const preview=$('#preview')
-const shots=sites.map(([key,name],i)=>{
- const img=i?new Image(1348,926):$('#screen')
- img.id='screen'
- img.alt=name+' homepage'
- return img
-})
-function prepare(i){
- const img=shots[i]
- if(!img.getAttribute('src'))img.src='/work/'+sites[i][0]+'.jpg'
- return img
-}
-const warmup=new IntersectionObserver(entries=>{
- if(!entries.some(e=>e.isIntersecting))return
- warmup.disconnect()
- if(!navigator.connection?.saveData)shots.forEach((_,i)=>prepare(i))
-},{rootMargin:'950px'})
-warmup.observe(preview)
-
-// Render the selected production homepage as an inert, scaled preview.
-// No scripts, cookies or form submissions are needed to show the page.
-let visible=false,active=0,timer,controller
-function loadHomepage(){
- clearTimeout(timer)
- controller?.abort()
- if(!visible||navigator.connection?.saveData||preview.querySelector('iframe'))return
- const [,name,,url]=sites[active]
- controller=new AbortController()
- const {signal}=controller
- timer=setTimeout(async()=>{
-  try{
-   const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal})
-   if(!response.ok)return
-   const html=await response.text()
-   if(signal.aborted||!html.includes('<h1')||!html.includes('<head>'))return
-   const frame=document.createElement('iframe')
-   frame.title=name+' preview'
-   frame.tabIndex=-1
-   frame.setAttribute('aria-hidden','true')
-   frame.setAttribute('sandbox','')
-   frame.referrerPolicy='no-referrer'
-   frame.inert=true
-   const base='<base href="'+url+'"><meta name="referrer" content="no-referrer">'
-   const css='<style>html,body{overflow:hidden!important;scrollbar-width:none}</style>'
-   frame.srcdoc=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
-    .replace('<head>','<head>'+base).replace('</head>',css+'</head>')
-   frame.onload=()=>frame.classList.add('ready')
-   preview.append(frame)
-  }catch{ /* Leave the matching local screenshot visible if the site is offline. */ }
- },180)
-}
+// Keep only the selected homepage and its immediate neighbours in memory.
+const preview=$('#preview'),cache=new Map()
+const paths=['home-services','restaurant','dental','fitness','salon','tutoring','retail','real-estate']
+const wrap=n=>(n+sites.length)%sites.length
+let ix=0,request=0,active=-1
 new ResizeObserver(([entry])=>{
  preview.style.setProperty('--scale',entry.contentRect.width/1348)
 }).observe(preview)
-new IntersectionObserver(([entry])=>{
- visible=entry.isIntersecting
- loadHomepage()
-},{rootMargin:'240px'}).observe(preview)
-
-let ix=0,request=0
-function showSlide(i,img){
+async function homepage(i,local){
+ const [key,name,,domain]=sites[i]
+ const url=local?location.origin+'/samples/'+paths[i]+'/':domain
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),local?4500:1600)
+ let html
+ try{
+  const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal})
+  if(!response.ok)throw Error('Unavailable')
+  html=await response.text()
+  if(!html.includes('<body class="'+key+' home">')||!html.includes('<h1'))throw Error('Unexpected site')
+ }finally{clearTimeout(timer)}
+ const frame=document.createElement('iframe')
+ frame.title=name+' preview'
+ frame.tabIndex=-1
+ frame.setAttribute('aria-hidden','true')
+ frame.setAttribute('sandbox','')
+ frame.referrerPolicy='no-referrer'
+ frame.inert=true
+ const base='<base href="'+url+'"><meta name="referrer" content="no-referrer">'
+ const css='<style>html,body{overflow:hidden!important;scrollbar-width:none}*{animation:none!important}</style>'
+ // The gallery needs only the masthead and hero. Skip the lower photos and scripts.
+ frame.srcdoc=html.split('</section>')[0].replace('<head>','<head>'+base)
+  .replace('</head>',css+'</head>')+'</section></main></body></html>'
+ return new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>{frame.remove();reject(Error('Preview timed out'))},5000)
+  frame.onload=()=>{clearTimeout(timeout);resolve(frame)}
+  preview.append(frame)
+ })
+}
+function prepare(i){
+ if(!cache.has(i)){
+  const page=homepage(i,false).catch(()=>homepage(i,true)).catch(()=>null)
+  cache.set(i,page)
+  page.then(frame=>{if(cache.get(i)!==page)frame?.remove()})
+ }
+ return cache.get(i)
+}
+async function showSite(step){
+ ix=wrap(ix+step)
+ const i=ix,ticket=++request
+ preview.setAttribute('aria-busy','true')
+ const frame=await prepare(i)
+ if(ticket!==request)return
  const [,name,sector,url,info]=sites[i]
- const changed=active!==i
+ const prior=preview.querySelector('.ready')
+ if(prior!==frame)prior?.classList.remove('ready')
+ $('#screen').textContent=frame?'':'Open '+name+' ↗'
+ frame?.classList.add('ready')
+ if(!frame)cache.delete(i)
+ if(active!==i)enter([$('.project-info [aria-live]')],7)
  active=i
- preview.replaceChildren(img)
- if(changed)enter([img,$('.project-info [aria-live]')],7)
- loadHomepage()
  $('#title').textContent=name
  $('#sector').textContent=sector
  $('#brief').textContent=info
@@ -123,30 +114,18 @@ function showSlide(i,img){
  preview.href=$('#visit').href=url
  preview.setAttribute('aria-label','Open '+name+' in a new tab')
  preview.removeAttribute('aria-busy')
-}
-async function showSite(step){
- ix=(ix+step+sites.length)%sites.length
- const i=ix,ticket=++request
- const img=prepare(i)
- img.loading='eager'
- preview.setAttribute('aria-busy','true')
- try{
-  await img.decode()
- }catch{
-  if(ticket!==request)return
-  if(!img.naturalWidth){
-   // Never leave an unrelated screenshot beside a project if a file fails.
-   img.removeAttribute('src')
-   const message=document.createElement('span')
-   message.id='screen'
-   message.textContent='Preview unavailable. Open '+sites[i][1]+' ↗'
-   showSlide(i,message)
-   return
-  }
+ const keep=navigator.connection?.saveData?[i]:[i,wrap(i+1),wrap(i-1)]
+ for(const [n,page] of cache)if(!keep.includes(n)){
+  cache.delete(n);page.then(old=>old?.remove())
  }
- if(ticket===request)showSlide(i,img)
+ for(const n of keep)if(n!==i)prepare(n)
 }
-showSlide(0,shots[0])
+const warmup=new IntersectionObserver(entries=>{
+ if(!entries.some(e=>e.isIntersecting))return
+ warmup.disconnect()
+ if(!request)showSite(0)
+},{rootMargin:'750px'})
+warmup.observe(preview)
 $('#next').onclick=()=>showSite(1)
 $('#back').onclick=()=>showSite(-1)
 $('.collection').onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight') showSite(e.key==='ArrowLeft'?-1:1)}

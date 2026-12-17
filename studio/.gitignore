@@ -1,3 +1,10 @@
 node_modules
 dist
 qa/
+concepts/__pycache__/
+concepts/media/
+concepts/out/
+concepts/*.woff2
+concepts/*.assets
+concepts/*.json
+!concepts/manifest.json
