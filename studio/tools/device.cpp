@@ -151,7 +151,6 @@ struct Cam {
  return behind;
  }
 };
-#ifndef MERIDIUS_MATERIALS
 int main(int argc,char** argv){
  int start=atoi(argv[1]),end=atoi(argv[2]),w=atoi(argv[3]),h=atoi(argv[4]),aa=atoi(argv[5]);
  #pragma omp parallel for schedule(dynamic)
@@ -172,4 +171,3 @@ int main(int argc,char** argv){
  auto f=fopen(name,"wb");fwrite(data,1,len,f);fclose(f);WebPFree(data);
  }
 }
-#endif
