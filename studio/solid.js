@@ -9,26 +9,19 @@ function mul([w,x,y,z],[a,b,c,d]){
 }
 const camera=(yaw,elevation,roll)=>mul(axis(2,roll),mul(axis(0,elevation-PI/2),axis(2,yaw)))
 const globe=camera(atan2(W,H),.93,-tilt)
-const rest=camera(.74,.64,-.164)
+export const period=12
+export const phaseAt=seconds=>-.58+seconds*(2*PI/period)
+// Display offsets translate the parts independently of the rotation matrix.
+// The same offsets also drive the label endpoints.
+export function offsets(phone){
+ return phone?[[0,-1.64],[0,-.77],[0,0],[0,.77],[0,1.64]]
+             :[[-.34,-1.02],[.34,-.51],[-.34,0],[.34,.51],[-.34,1.02]]
+}
 export const spin=phase=>mul(globe,axis(-1,phase))
 function matrix([w,x,y,z]){
  return [[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)],
          [2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)],
          [2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)]]
-}
-const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0)
-// Each face has the same engraving. Choose the closest equivalent pose once,
-// so an interruption on the far side never makes the unit rewind half a turn.
-export function dock(q){
- const poses=[q,...[0,1,2].map(i=>mul(q,axis(i,PI)))]
- const a=poses.sort((x,y)=>Math.abs(dot(y,rest))-Math.abs(dot(x,rest)))[0]
- return dot(a,rest)<0?a.map(v=>-v):a
-}
-export function orientation(q,t,open){
- if(t>=1)return camera(.74+.018*open,.64-.212*open,-.164+.128*open)
- const angle=Math.acos(Math.min(1,dot(q,rest)))
- if(angle<1e-6)return rest
- return q.map((v,i)=>(v*sin((1-t)*angle)+rest[i]*sin(t*angle))/sin(angle))
 }
 export function projection(q){
  const [u,v,n]=matrix(q)
@@ -42,11 +35,11 @@ const copper=['#522412','#ffa558','#7e3e26','#441c11','#cf7136','#67230b','#af4b
 const stops=[0,.044,.12,.32,.5,.68,.88,.956,1]
 export function createSolid(canvas,onReady){
  const ctx=canvas.getContext('2d',{alpha:false})
- let ready=false,previous=null
+ let ready=false,resolution=0,expanded=null
  const maps={}
- Promise.all([0,4,5].map(i=>{
+ Promise.all([0,4,5,"logo"].map(i=>{
   const img=maps[i]=new Image()
-  img.src='/metal-'+i+'.webp'
+  img.src=i==='logo'?'/favicon.svg':'/metal-'+i+'.webp'
   return img.decode()
  })).then(()=>{
   // Both ends of the housing have the same finish. Average opposite
@@ -57,28 +50,51 @@ export function createSolid(canvas,onReady){
   paint.drawImage(maps[0],0,0);paint.globalAlpha=.5
   paint.setTransform(-1,0,0,-1,cap.width,cap.height)
   paint.drawImage(maps[0],0,0)
+  // Cover the old etched approximation with a machined insert. Rasterise the
+  // supplied vector on the material once, keeping its square viewBox intact.
+  paint.setTransform(1,0,0,1,0,0);paint.globalAlpha=1
+  paint.translate(cap.width/2,cap.height/2)
+  const radius=cap.width*.452/(2*W)
+  const seat=paint.createLinearGradient(-radius,-radius,radius,radius)
+  seat.addColorStop(0,'#5c504c');seat.addColorStop(.5,'#302725');seat.addColorStop(1,'#71625d')
+  paint.beginPath();paint.arc(0,0,radius,0,2*PI);paint.fillStyle=seat;paint.fill()
+  const badge=document.createElement('canvas')
+  badge.width=badge.height=256
+  badge.getContext('2d').drawImage(maps.logo,0,0,256,256)
+  maps.logo=badge
   maps[0]=cap
   ready=true;onReady()
  }).catch(()=>onReady())
  function resize(width,portrait){
-  previous=null
-  const ratio=portrait?2.62:1.55
-  canvas.width=Math.round(Math.min(width,portrait?850:1280))
-  canvas.height=Math.round(canvas.width*ratio)
+  resolution=Math.round(Math.min(width,portrait?820:1280))
+  expanded=null
  }
  function render(q,p,portrait){
   if(!ready)return false
-  if(previous&&previous.p===p&&q.every((v,i)=>v===previous.q[i]))return true
-  previous={p,q}
+  // Keep an efficient square drawing buffer for the assembled object.
+  if(expanded!==(p>0)){
+   expanded=p>0
+   const width=expanded&&!portrait?1.84:1
+   const height=expanded?(portrait?4.36:3.12):1
+   const density=expanded?Math.min(660,resolution):resolution
+   canvas.width=Math.round(width*density);canvas.height=Math.round(height*density)
+   canvas.style.width=width*100+'%'
+   canvas.style.left=(1-width)*50+'%'
+  }
   const {az,roll,s,c}=projection(q)
-  const zoom=canvas.width/6.02
+  const zoom=(expanded?Math.min(660,resolution):resolution)/6.02
+  const positions=offsets(portrait)
   ctx.resetTransform()
   ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height)
-  ctx.translate(canvas.width/2,canvas.height/2);ctx.scale(zoom,-zoom);ctx.rotate(roll)
-  // Work in an unrolled camera plane. The transform of the face is a
-  // rotation followed by the orthographic foreshortening of its Y axis.
+  // Use the front-facing normal only for occlusion. A body-fixed point
+  // remains in the same projected position through either edge crossing.
+  const viewRoll=s<0?roll+PI:roll
   const faceAngle=s<0?PI-az:az
-  if(s<0)ctx.rotate(PI)
+  function place(part){
+   const [x,y]=positions[part]
+   ctx.setTransform(zoom,0,0,-zoom,canvas.width/2+zoom*6.02*x*p,canvas.height/2+zoom*6.02*y*p)
+   ctx.rotate(viewRoll)
+  }
   const slope=Math.max(.00005,Math.abs(s))
   // At the edge-on crossing the two caps exchange depth order. Blend
   // into a symmetric reflection here so the lights do not switch ends.
@@ -140,6 +156,13 @@ export function createSolid(canvas,onReady){
    if(typeof face==='number'){
     ctx.drawImage(maps[face],-w,-h,2*w,2*h)
     if(face===0){
+     // Mount the reverse badge a quarter turn around its own face so the
+     // mark reads upright as the underside comes into view.
+     ctx.save()
+     if(s<0)ctx.rotate(-PI/2)
+     ctx.scale(1,-1)
+     ctx.drawImage(maps.logo,-.348,-.348,.696,.696)
+     ctx.restore()
      // A screen-space softbox sweeps over the engraving as the slab turns.
      ctx.save();ctx.rotate(-faceAngle)
      const sheen=ctx.createLinearGradient(-half,-.35,half,.35)
@@ -153,22 +176,27 @@ export function createSolid(canvas,onReady){
    }
    ctx.restore()
   }
-  const z=D-.225+(portrait?6.55:2.5)*p
-  const shell=sign=>plate(W,H,.54,sign*z,.45,.049,metal,sign<0&&!p?"#221512":0,sign)
+  const z=D-.225
+  const sideSign=s<0?-1:1
+  function shell(sign){
+   place(sign*sideSign===1?0:4)
+   plate(W,H,.54,sign*z,.45,.049,metal,sign<0&&!p?'#221512':0,sign)
+  }
   shell(-1)
   if(p>.0001){
-   const spread=z-(D-.225)
-   ctx.globalAlpha=Math.min(1,spread*5)
-   plate(1.99,1.46,.42,-.53*spread,.16*Math.min(1,spread*2),.022,metal,5)
+   ctx.globalAlpha=Math.min(1,p*5)
+   place(3)
+   plate(1.99,1.46,.42,0,.16,.022,metal,5)
+   place(2)
    // Finned copper heat sink, sorted by distance to the viewer.
    const fins=[]
    for(let i=0;i<40;i++){
-    const angle=i*PI/20+az
+    const angle=i*PI/20+faceAngle
     fins.push([cos(angle),sin(angle)])
    }
    const half=.406*p
    function fin([x,y]){
-    const a=y*s,b=half*c
+    const a=y*slope,b=half*c
     ctx.beginPath();ctx.moveTo(x*.92,a*.92-b);ctx.lineTo(x*1.43,a*1.43-b);ctx.lineTo(x*1.43,a*1.43+b);ctx.lineTo(x*.92,a*.92+b);ctx.closePath()
     const grad=ctx.createLinearGradient(x*.94,a*.94,x*1.43,a*1.43)
     grad.addColorStop(0,'#ffad2a');grad.addColorStop(.4,'#bd521b');grad.addColorStop(1,'#6e3322')
@@ -178,12 +206,14 @@ export function createSolid(canvas,onReady){
    fins.slice(0,20).forEach(fin)
    plate(.98,.98,.98,0,half*2,0,ember,4)
    fins.slice(20).forEach(fin)
-   plate(2.17,1.58,.48,.53*spread-.11,.16,.028,metal,'#99431e42')
+   place(1)
+   plate(2.17,1.58,.48,-.08,.16,.028,metal,'#99431e42')
    const disk=ctx.createRadialGradient(0,0,.1,0,0,1.08)
    disk.addColorStop(0,'#ffa24c');disk.addColorStop(1,'#bb4a1a')
-   plate(1.08,1.08,1.08,.53*spread+.04,.125,.025,copper,disk)
-   ctx.globalAlpha=Math.max(0,1-spread*2)
+   plate(1.08,1.08,1.08,.064,.125,.025,copper,disk)
+   ctx.globalAlpha=Math.max(0,1-p*5)
   }
+  place(2)
   plate(2.28,1.68,.52,0,.096,0,ember,'#ff630b')
   ctx.globalAlpha=1
   shell(1)
