@@ -4,7 +4,7 @@
 
 ## Local use
 
-Use Node.js 22 or newer. Start in `studio/` for development. Run `npm ci` and `npm run dev`. The app needs HTTP to fetch its animation frames. Opening the HTML file directly from disk will not load the interactive version.
+Use Node.js 22 or newer. Start in `studio/` for development. Run `npm ci` and `npm run dev`. The app loads the graphite and copper textures over HTTP. Opening the HTML file directly from disk will not load the interactive version.
 
 Run `npm run build` to create the static site in `studio/dist`, then `npm run preview` to serve it locally. No API keys are needed. The site has no third-party model calls or analytics.
 
@@ -21,6 +21,8 @@ The root `dist/` is the deployable static site. From the repository root, run `c
 
 ## Visuals
 
-The renderer in tools/device.cpp projects rounded metal shells, a glass wafer, finned processor and circuit board in an orthographic camera. The frame bundles are already included. To regenerate on Linux, run `sh tools/render.sh` with g++, libwebp.so.7 and Python 3 available. The rotation uses the unit's 180-degree symmetry. The phone sequence separates the pieces further so callouts can sit in one column. Each .bin file holds consecutive WebP frames prefixed with their unsigned 32-bit little-endian length. The browser decodes a small working set. The pre-rendered background is AI-generated. The wordmark and website previews come from Meridius.
+The device in `studio/solid.js` turns once every 12 seconds around the body diagonal of the housing. Its axis is tilted 23.44° from vertical on screen. A quaternion interpolation settles it into the five-layer view. The housing, circuit board and copper fins use a shared orthographic projection. The scroll effect uses native scrolling and a damped animation loop in `studio/sequence.js`.
+
+Run `node tools/test-spin.mjs` from `studio/` to verify the axis, both visible faces and alignment from 721 initial angles. The three WebP textures are included. To regenerate them on Linux, run `sh tools/render.sh` with g++ and libwebp.so.7 available. The pre-rendered background is AI-generated. The wordmark and website previews come from Meridius.
 
 DM Sans and Phosphor license files are included. The supplied Phosphor web fonts contain the icons used here. To change the subset, update tools/icons.py and run it with fonttools installed. Keyboard users can tab to skip the opening animation. Reduced motion and data-saving preferences start in still-frame mode.
